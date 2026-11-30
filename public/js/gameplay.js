@@ -1,9 +1,33 @@
+// @ts-nocheck
 import telephoneAudioUrl from '../../assets/telephone.aac?url';
 import acAudioUrl from '../../assets/ac.aac?url';
 import tvVideoOneUrl from '../tv_video/video-1.webm?url';
 import tvVideoTwoUrl from '../tv_video/video-2.webm?url';
 import tvAudioOneUrl from '../tv_video/audio-1.aac?url';
 import tvAudioTwoUrl from '../tv_video/audio-2.aac?url';
+
+// ==========================================
+// PENGATURAN VOLUME & AUDIO SPASIAL (AC & TELEPON)
+// Anda bisa mengubah nilai di bawah ini secara manual:
+// - volume       : Kekuatan volume dasar (1.0 = 100%, 1.5 = 150%, 2.0 = 200%)
+// - refDistance  : Jarak (meter) di mana suara masih terdengar 100% penuh
+// - maxDistance  : Jarak terjauh (meter) sebelum suara berhenti mengecil
+// - rolloffFactor: Kecepatan penurunan suara (semakin kecil angkanya, suara tidak cepat hilang saat menjauh)
+// ==========================================
+export const SPATIAL_AUDIO_CONFIG = {
+  ac: {
+    volume: 1.6,
+    refDistance: 2.5,
+    maxDistance: 25,
+    rolloffFactor: 0.45
+  },
+  phone: {
+    volume: 1.5,
+    refDistance: 2.0,
+    maxDistance: 20,
+    rolloffFactor: 0.5
+  }
+};
 
 const LIGHTING_SCORES = {25: 35, 50: 75, 75: 100, 100: 40};
 const LIGHT_LEVELS = {25: 0.34, 50: 0.67, 75: 1, 100: 1.34};
@@ -28,6 +52,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.audioState.acTemperature ??= 16;
     this.phoneAudio = new Audio(telephoneAudioUrl);
     this.phoneAudio.loop = true;
+    this.phoneAudio.crossOrigin = 'anonymous';
     this.phoneAudioStarting = false;
     this.onPhoneUserGesture = () => this.syncPhoneAudio();
     document.addEventListener('pointerdown', this.onPhoneUserGesture, true);
@@ -35,13 +60,11 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.syncPhoneAudio();
     this.acAudio = new Audio(acAudioUrl);
     this.acAudio.loop = true;
-    this.acAudioContext = new AudioContext();
-    this.acAudioGain = this.acAudioContext.createGain();
-    this.acAudioGain.gain.value = 1;
-    this.acAudioContext.createMediaElementSource(this.acAudio).connect(this.acAudioGain);
-    this.acAudioGain.connect(this.acAudioContext.destination);
-    this.initTVMedia();
+    this.acAudio.crossOrigin = 'anonymous';
     this.acAudioStarting = false;
+    this.acAudioContext = new AudioContext();
+    this.initTVMedia();
+    this.initSpatialAudioSources();
     this.gameplayStarted = false;
     this.onACUserGesture = () => this.syncACAudio();
     document.addEventListener('pointerdown', this.onACUserGesture, true);
@@ -89,6 +112,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.onGameplayStarted = () => {
       if (this.gameplayStarted || document.body.classList.contains('is-start-menu-open')) return;
       this.gameplayStarted = true;
+      this.ensureAudioContextRunning();
       this.syncPhoneAudio();
       this.syncACAudio();
     };
@@ -172,6 +196,11 @@ AFRAME.registerComponent('ergonomics-gameplay', {
           this.audioState.acOn = !this.audioState.acOn;
           this.audioState.acError = false;
           this.syncACAudio();
+          this.renderPanel();
+          this.refreshScores();
+        } else if (panelOpen && target?.kind === 'phone') {
+          this.audioState.phoneOn = !this.audioState.phoneOn;
+          this.syncPhoneAudio();
           this.renderPanel();
           this.refreshScores();
         } else this.interact();
@@ -339,6 +368,49 @@ AFRAME.registerComponent('ergonomics-gameplay', {
       this.tvSpeakerAudio[side] = {gain, panner};
     }
     this.syncSpeakerAudioGains();
+  },
+
+  initSpatialAudioSources() {
+    if (!this.tvAudioContext) return;
+    try {
+      this.acAudioSource = this.tvAudioContext.createMediaElementSource(this.acAudio);
+      this.acGain = this.tvAudioContext.createGain();
+      this.acGain.gain.value = SPATIAL_AUDIO_CONFIG.ac.volume;
+      this.acPanner = this.tvAudioContext.createPanner();
+      this.acPanner.panningModel = 'HRTF';
+      this.acPanner.distanceModel = 'inverse';
+      this.acPanner.refDistance = SPATIAL_AUDIO_CONFIG.ac.refDistance;
+      this.acPanner.maxDistance = SPATIAL_AUDIO_CONFIG.ac.maxDistance;
+      this.acPanner.rolloffFactor = SPATIAL_AUDIO_CONFIG.ac.rolloffFactor;
+      this.acAudioSource.connect(this.acGain);
+      this.acGain.connect(this.acPanner);
+      this.acPanner.connect(this.tvAudioContext.destination);
+    } catch (e) {
+      console.warn('[gameplay] Could not connect AC audio to spatial panner.', e);
+    }
+
+    try {
+      this.phoneAudioSource = this.tvAudioContext.createMediaElementSource(this.phoneAudio);
+      this.phoneGain = this.tvAudioContext.createGain();
+      this.phoneGain.gain.value = SPATIAL_AUDIO_CONFIG.phone.volume;
+      this.phonePanner = this.tvAudioContext.createPanner();
+      this.phonePanner.panningModel = 'HRTF';
+      this.phonePanner.distanceModel = 'inverse';
+      this.phonePanner.refDistance = SPATIAL_AUDIO_CONFIG.phone.refDistance;
+      this.phonePanner.maxDistance = SPATIAL_AUDIO_CONFIG.phone.maxDistance;
+      this.phonePanner.rolloffFactor = SPATIAL_AUDIO_CONFIG.phone.rolloffFactor;
+      this.phoneAudioSource.connect(this.phoneGain);
+      this.phoneGain.connect(this.phonePanner);
+      this.phonePanner.connect(this.tvAudioContext.destination);
+    } catch (e) {
+      console.warn('[gameplay] Could not connect Phone audio to spatial panner.', e);
+    }
+  },
+
+  ensureAudioContextRunning() {
+    if (this.tvAudioContext && this.tvAudioContext.state === 'suspended') {
+      this.tvAudioContext.resume().catch(() => {});
+    }
   },
 
   selectTVMedia(index) {
@@ -581,6 +653,38 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         panner.positionZ.value = position.z;
       } else {
         panner.setPosition(position.x, position.y, position.z);
+      }
+    }
+
+    if (this.acPanner) {
+      const acEntity = this.el.querySelector('#ac, [data-model-role="air-conditioner"]');
+      if (acEntity?.object3D) {
+        if (!this.acAudioLocalPosition) this.acAudioLocalPosition = this.getEntityLocalBoundsCenter(acEntity);
+        const position = this.acAudioLocalPosition?.clone() || new THREE.Vector3();
+        acEntity.object3D.localToWorld(position);
+        if (this.acPanner.positionX) {
+          this.acPanner.positionX.value = position.x;
+          this.acPanner.positionY.value = position.y;
+          this.acPanner.positionZ.value = position.z;
+        } else {
+          this.acPanner.setPosition(position.x, position.y, position.z);
+        }
+      }
+    }
+
+    if (this.phonePanner) {
+      const phoneEntity = this.el.querySelector('#TELEPHONE');
+      if (phoneEntity?.object3D) {
+        if (!this.phoneAudioLocalPosition) this.phoneAudioLocalPosition = this.getEntityLocalBoundsCenter(phoneEntity);
+        const position = this.phoneAudioLocalPosition?.clone() || new THREE.Vector3();
+        phoneEntity.object3D.localToWorld(position);
+        if (this.phonePanner.positionX) {
+          this.phonePanner.positionX.value = position.x;
+          this.phonePanner.positionY.value = position.y;
+          this.phonePanner.positionZ.value = position.z;
+        } else {
+          this.phonePanner.setPosition(position.x, position.y, position.z);
+        }
       }
     }
   },
@@ -943,8 +1047,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     else if (target.kind === 'tv') {
       this.toggleTVPower();
     } else if (target.kind === 'phone') {
-      this.audioState.phoneOn = !this.audioState.phoneOn;
-      this.syncPhoneAudio();
+      this.phoneInspected = true;
     } else if (target.kind === 'ac' && !this.acInspected) {
       this.acInspected = true;
     }
@@ -990,6 +1093,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     }
     if (this.phoneAudioStarting || !this.phoneAudio.paused) return;
 
+    this.ensureAudioContextRunning();
     this.phoneAudioStarting = true;
     this.phoneAudio.play().then(() => {
       if (
@@ -1026,19 +1130,20 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     }
     if (this.acAudioStarting || !this.acAudio.paused) return;
 
+    this.ensureAudioContextRunning();
     this.acAudioStarting = true;
-    this.acAudioContext.resume()
+    this.acAudio.play()
       .then(() => {
         if (
           !this.gameplayStarted ||
           document.body.classList.contains('is-start-menu-open') ||
           !this.audioState.acOn ||
           this.audioState.acMode !== 'turbo'
-        ) return;
-        return this.acAudio.play();
-      })
-      .then(() => {
-        if (this.acAudio.paused) return;
+        ) {
+          this.acAudio.pause();
+          this.acAudio.currentTime = 0;
+          return;
+        }
         document.removeEventListener('pointerdown', this.onACUserGesture, true);
         document.removeEventListener('keydown', this.onACUserGesture, true);
       })
@@ -1318,26 +1423,36 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         this.audioState.acOn = !this.audioState.acOn;
         this.audioState.acError = false;
         this.syncACAudio();
+        this.renderPanel();
+        this.refreshScores();
         break;
       case 'ac-turbo':
         this.audioState.acMode = 'turbo';
         this.audioState.acOn = true;
         this.audioState.acError = false;
         this.syncACAudio();
+        this.renderPanel();
+        this.refreshScores();
         break;
       case 'ac-silent':
         this.audioState.acMode = 'silent';
         this.audioState.acOn = true;
         this.audioState.acError = false;
         this.syncACAudio();
+        this.renderPanel();
+        this.refreshScores();
         break;
       case 'phone-on':
         this.audioState.phoneOn = true;
         this.syncPhoneAudio();
+        this.renderPanel();
+        this.refreshScores();
         break;
       case 'phone-off':
         this.audioState.phoneOn = false;
         this.syncPhoneAudio();
+        this.renderPanel();
+        this.refreshScores();
         break;
       case 'furniture-move':
         if (!target?.item || !editor) return;
@@ -2035,6 +2150,12 @@ AFRAME.registerComponent('ergonomics-gameplay', {
       }
     }
     this.tvAudioSource?.disconnect();
+    this.acGain?.disconnect();
+    this.phoneGain?.disconnect();
+    this.acPanner?.disconnect();
+    this.phonePanner?.disconnect();
+    this.acAudioSource?.disconnect();
+    this.phoneAudioSource?.disconnect();
     for (const nodes of Object.values(this.tvSpeakerAudio || {})) {
       nodes.gain.disconnect();
       nodes.panner.disconnect();

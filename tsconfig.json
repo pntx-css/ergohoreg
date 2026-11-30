@@ -2,6 +2,10 @@
   "compilerOptions": {
     "target": "ESNext",
     "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -11,9 +15,9 @@
     "noImplicitReturns": true,
     "noImplicitAny": false,
     "strictNullChecks": false,
-    "types": ["node"],
+    "types": ["node", "aframe", "three"],
     "typeRoots": ["node_modules/@types"]
   },
-  "include": ["src/**/*", "index.html"],
+  "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]
 }
