@@ -43,7 +43,6 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.initTVMedia();
     this.acAudioStarting = false;
     this.gameplayStarted = false;
-    this.gameplayStartPending = false;
     this.onACUserGesture = () => this.syncACAudio();
     document.addEventListener('pointerdown', this.onACUserGesture, true);
     document.addEventListener('keydown', this.onACUserGesture, true);
@@ -88,36 +87,10 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.tvAudio.addEventListener('canplay', this.onTVMediaReady);
     this.tvVideo.addEventListener('canplay', this.onTVMediaReady);
     this.onGameplayStarted = () => {
-      if (this.gameplayStarted || this.gameplayStartPending) return;
-      this.gameplayStartPending = true;
-      const menu = document.getElementById('start-menu');
-      const startGameplayAudio = () => {
-        if (
-          this.gameplayStarted ||
-          document.body.classList.contains('is-start-menu-open') ||
-          (menu && getComputedStyle(menu).visibility !== 'hidden')
-        ) return;
-        this.gameplayStartPending = false;
-        this.gameplayStarted = true;
-        this.syncPhoneAudio();
-        this.syncACAudio();
-      };
-      if (!menu) {
-        startGameplayAudio();
-        return;
-      }
-
-      const onMenuTransitionEnd = event => {
-        if (event.target !== menu || event.propertyName !== 'opacity') return;
-        menu.removeEventListener('transitionend', onMenuTransitionEnd);
-        window.clearTimeout(transitionFallback);
-        startGameplayAudio();
-      };
-      menu.addEventListener('transitionend', onMenuTransitionEnd);
-      const transitionFallback = window.setTimeout(() => {
-        menu.removeEventListener('transitionend', onMenuTransitionEnd);
-        startGameplayAudio();
-      }, 400);
+      if (this.gameplayStarted || document.body.classList.contains('is-start-menu-open')) return;
+      this.gameplayStarted = true;
+      this.syncPhoneAudio();
+      this.syncACAudio();
     };
     this.el.addEventListener('gameplay-started', this.onGameplayStarted);
     this.lightOn = false;
