@@ -147,13 +147,15 @@
       <div class="mission-panel__meta">
         <span id="mission-count">Misi 1 dari 6</span>
         <span id="mission-status" role="status" aria-live="polite" aria-atomic="true">Belum Selesai</span>
+        <button id="mission-minimize" type="button" aria-label="Kecilkan misi" aria-controls="mission-text" aria-expanded="true">−</button>
       </div>
       <h2 id="mission-title">Nyalakan Pencahayaan Utama</h2>
       <p id="mission-description">Ruangan terlihat cukup redup sehingga proses evaluasi belum dapat dilakukan dengan optimal. Cari saklar lampu dan nyalakan pencahayaan utama.</p>
       <h3>Tujuan</h3>
       <ul id="mission-objectives"></ul>
     </section>
-    <section id="game-completion-popup" role="status" aria-live="assertive" hidden>
+    <button id="mission-toggle" type="button" aria-label="Tampilkan misi" aria-controls="mission-text" aria-expanded="false" hidden>!</button>
+    <section id="game-completion-popup" role="status" aria-live="assertive" tabindex="-1" hidden>
       <div class="game-completion-popup__panel">
         <h2>MISI SELESAI</h2>
         <p>Seluruh kondisi ruangan telah berhasil diperbaiki.</p>

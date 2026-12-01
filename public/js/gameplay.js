@@ -1,7 +1,7 @@
 // @ts-nocheck
 import telephoneAudioUrl from '../../assets/telephone.aac?url';
 import acAudioUrl from '../../assets/ac.aac?url';
-import completionAudioUrl from '../../assets/completion.aac?url';
+import completionAudioUrl from '../../assets/completion.mp3?url';
 import tvVideoOneUrl from '../tv_video/video-1.webm?url';
 import tvVideoTwoUrl from '../tv_video/video-2.webm?url';
 import tvAudioOneUrl from '../tv_video/audio-1.aac?url';
@@ -123,11 +123,11 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.acInspected = false;
     this.brightnessAdjusted = false;
     this.inspectedSpeakers = new Set();
-    this.phoneInspected = false;
     this.activeTarget = null;
     this.moveItem = null;
     this.appliedTV = null;
     this.lastTargetCheck = 0;
+    this.lastGameplayTime = 0;
     this.rotationBlockedUntil = 0;
     this.lastSpeakerMissionDebugKey = '';
     this.panelHadPointerLock = false;
@@ -138,6 +138,13 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.title = document.getElementById('interaction-title');
     this.controls = document.getElementById('interaction-controls');
     this.missionText = document.getElementById('mission-text');
+    this.missionToggle = document.getElementById('mission-toggle');
+    this.missionMinimize = document.getElementById('mission-minimize');
+    this.missionCollapsed = false;
+    this.onMissionToggle = () => this.setMissionCollapsed(false);
+    this.onMissionMinimize = () => this.setMissionCollapsed(true);
+    this.missionToggle?.addEventListener('click', this.onMissionToggle);
+    this.missionMinimize?.addEventListener('click', this.onMissionMinimize);
     this.missionTitle = document.getElementById('mission-title');
     this.missionDescription = document.getElementById('mission-description');
     this.missionCount = document.getElementById('mission-count');
@@ -155,9 +162,9 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.completionPopup = document.getElementById('game-completion-popup');
     this.completionAudio = new Audio(completionAudioUrl);
     this.completionAudio.preload = 'auto';
-    this.completionAudio.addEventListener('ended', () => {
-      if (this.completionPopup) this.completionPopup.hidden = true;
-    });
+    this.completionPopupFallbackTimeout = 0;
+    this.onCompletionAudioEnded = () => this.dismissCompletionPopup();
+    this.completionAudio.addEventListener('ended', this.onCompletionAudioEnded);
     this.enjoyFilmPopup = document.getElementById('enjoy-film-popup');
     this.enjoyFilmButton = document.getElementById('enjoy-film-confirm');
     this.cinemaRigStart = null;
@@ -172,11 +179,17 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.hint = document.getElementById('gameplay-hint');
     this.crosshair = document.getElementById('crosshair');
     this.doorPopup = document.getElementById('door-confirmation-dialog');
+    this.furniturePopup = document.getElementById('f-interaction-popup');
     this.doorPopupHadPointerLock = false;
     this.onEnjoyFilmClick = () => this.beginCinemaSequence();
     this.enjoyFilmButton?.addEventListener('click', this.onEnjoyFilmClick);
     if (this.panel) document.body.appendChild(this.panel);
     this.onKeyDown = event => {
+      if (this.completionPopup && !this.completionPopup.hidden) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (this.cinemaPhase === 'cinematic') return;
       if (document.body.classList.contains('is-start-menu-open')) return;
       if (this.doorPopup && !this.doorPopup.hidden) {
@@ -202,11 +215,6 @@ AFRAME.registerComponent('ergonomics-gameplay', {
           this.audioState.acOn = !this.audioState.acOn;
           this.audioState.acError = false;
           this.syncACAudio();
-          this.renderPanel();
-          this.refreshScores();
-        } else if (panelOpen && target?.kind === 'phone') {
-          this.audioState.phoneOn = !this.audioState.phoneOn;
-          this.syncPhoneAudio();
           this.renderPanel();
           this.refreshScores();
         } else this.interact();
@@ -776,6 +784,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
   },
 
   tick(time) {
+    this.lastGameplayTime = time;
     this.updateTVVideoFrame();
     const editor = this.el.components['furniture-editor'];
     const loader = this.el.components['auto-furniture-loader'];
@@ -1040,25 +1049,92 @@ AFRAME.registerComponent('ergonomics-gameplay', {
       this.openDoorPopup();
       return;
     }
-    if (target.kind === 'speaker') this.inspectedSpeakers.add(this.getSpeakerSide(target.item));
-    if (target.kind === 'phone') this.phoneInspected = true;
     if (target.kind === 'sofa' || target.kind === 'coffee-table') {
       if (!target.item || !editor) return;
-      this.openPanel(target);
+      if (this.panel && !this.panel.hidden) this.applyAction('close');
+      editor.nearbyItem = target.item;
+      editor.toggleGrab();
+      this.moveItem = editor.grabbedItem === target.item ? target.item : null;
       return;
     }
 
-    this.openPanel(target);
-    if (target.kind === 'switch') this.toggleLight();
-    else if (target.kind === 'tv') {
-      this.toggleTVPower();
-    } else if (target.kind === 'phone') {
-      this.phoneInspected = true;
-    } else if (target.kind === 'ac' && !this.acInspected) {
-      this.acInspected = true;
+    if (['switch', 'tv', 'phone'].includes(target.kind)) {
+      if (this.panel && !this.panel.hidden) this.applyAction('close');
+      if (target.kind === 'switch') this.toggleLight();
+      else if (target.kind === 'tv') this.toggleTVPower();
+      else {
+        this.audioState.phoneOn = !this.audioState.phoneOn;
+        this.syncPhoneAudio();
+      }
+      this.refreshScores();
+      return;
     }
+
+    if (target.kind === 'speaker') this.inspectedSpeakers.add(this.getSpeakerSide(target.item));
+    if (target.kind === 'ac' && !this.acInspected) this.acInspected = true;
+    this.openPanel(target);
     this.refreshScores();
     this.renderPanel();
+  },
+
+  onFurniturePlaced() {
+    this.moveItem = null;
+    if (!this.scoringReady || this.gameCompleted || this.missionIndex !== MISSION_COUNT - 1) return;
+    this.refreshScores();
+    this.updateMissionProgress(this.lastGameplayTime);
+  },
+
+  completeGame() {
+    if (this.gameCompleted) return;
+    this.gameCompleted = true;
+    this.cinemaPhase = 'positioning';
+    if (this.panel) this.panel.hidden = true;
+    document.body.classList.remove('is-interaction-panel-open');
+    this.panelHadPointerLock = false;
+    this.closeDoorPopup();
+    if (this.enjoyFilmPopup) this.enjoyFilmPopup.hidden = true;
+    if (this.furniturePopup) {
+      this.furniturePopup.hidden = true;
+      const editor = this.el.components['furniture-editor'];
+      if (editor) editor.fPopupHadPointerLock = false;
+    }
+    this.hint.textContent = '';
+    document.body.classList.add('is-game-completed');
+
+    if (this.completionPopup) {
+      this.completionPopup.hidden = false;
+      this.completionPopup.focus({preventScroll: true});
+    } else {
+      console.error('[gameplay] The game-completion popup is missing.');
+    }
+
+    this.completionAudio.currentTime = 0;
+    try {
+      this.completionAudio.play().catch(error => this.handleCompletionAudioError(error));
+    } catch (error) {
+      this.handleCompletionAudioError(error);
+    }
+    document.getElementById('player-rig')
+      ?.components['fps-controls']?.desktopController?.exitPointerLock();
+  },
+
+  handleCompletionAudioError(error) {
+    console.error('[gameplay] Completion audio could not be played.', error);
+    this.completionPopupFallbackTimeout = window.setTimeout(
+      () => this.dismissCompletionPopup(),
+      3500
+    );
+  },
+
+  dismissCompletionPopup() {
+    if (this.completionPopup) this.completionPopup.hidden = true;
+    if (this.completionPopupFallbackTimeout) {
+      window.clearTimeout(this.completionPopupFallbackTimeout);
+      this.completionPopupFallbackTimeout = 0;
+    }
+    document.body.classList.remove('is-game-completed');
+    if (this.cinemaPhase === 'prompt') this.enjoyFilmButton?.focus();
+    else this.el.canvas?.focus({preventScroll: true});
   },
 
   openPanel(target) {
@@ -1402,15 +1478,9 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         focusTarget?.focus({preventScroll: true});
         this.panelPreviousFocus = null;
         return;
-      case 'light-toggle':
-        this.toggleLight();
-        break;
       case 'brightness':
         this.setBrightness(Number(control?.value || this.brightness));
         this.applyLighting();
-        break;
-      case 'tv-power':
-        this.toggleTVPower();
         break;
       case 'speaker-rotate-left':
         this.rotateSpeaker(-15);
@@ -1447,39 +1517,6 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         this.syncACAudio();
         this.renderPanel();
         this.refreshScores();
-        break;
-      case 'phone-on':
-        this.audioState.phoneOn = true;
-        this.syncPhoneAudio();
-        this.renderPanel();
-        this.refreshScores();
-        break;
-      case 'phone-off':
-        this.audioState.phoneOn = false;
-        this.syncPhoneAudio();
-        this.renderPanel();
-        this.refreshScores();
-        break;
-      case 'furniture-move':
-        if (!target?.item || !editor) return;
-        console.info('[Furniture Move Debug] Move Mode button selected', {
-          id: target.item.id,
-          alreadyMoving: !!editor.grabbedItem
-        });
-        if (editor.grabbedItem) editor.toggleGrab();
-        else {
-          editor.nearbyItem = target.item;
-          editor.toggleGrab();
-        }
-        this.moveItem = editor.grabbedItem ? target.item : null;
-        if (editor.grabbedItem === target.item) {
-          this.applyAction('close');
-          if (document.body.dataset.mode === 'desktop') {
-            document.getElementById('player-rig')
-              ?.components['fps-controls']?.desktopController?.requestPointerLock();
-          }
-          return;
-        }
         break;
       case 'furniture-rotate-left':
         if (target?.kind === 'sofa' || target?.kind === 'coffee-table') this.rotateFurnitureInPlace(target.item, -15);
@@ -1769,6 +1806,27 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     }
   },
 
+  setMissionCollapsed(collapsed) {
+    if (!this.missionText || !this.missionToggle || this.missionCollapsed === collapsed) return;
+    this.missionCollapsed = collapsed;
+    this.missionText.classList.remove('is-opening');
+    this.missionText.hidden = collapsed;
+    this.missionText.setAttribute('aria-hidden', String(collapsed));
+    this.missionToggle.hidden = !collapsed;
+    this.missionToggle.setAttribute('aria-expanded', String(!collapsed));
+    this.missionMinimize?.setAttribute('aria-expanded', String(!collapsed));
+
+    if (collapsed) {
+      this.missionToggle.focus();
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      if (!this.missionCollapsed) this.missionText.classList.add('is-opening');
+    });
+    this.missionMinimize?.focus();
+  },
+
   updateMissionProgress(time) {
     if (this.gameCompleted) return;
 
@@ -1788,16 +1846,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     if (objectives.every(objective => objective.done)) {
       this.missionComplete = true;
       if (this.missionIndex === MISSION_COUNT - 1) {
-        this.gameCompleted = true;
-        this.cinemaPhase = 'positioning';
-        if (this.completionPopup) {
-          this.completionPopup.hidden = false;
-          this.completionAudio.currentTime = 0;
-          this.completionAudio.play().catch(error => {
-            console.error('[gameplay] Completion audio could not be played.', error);
-            this.completionPopup.hidden = true;
-          });
-        }
+        this.completeGame();
       } else {
         this.missionAdvanceAt = time + 1600;
       }
@@ -2029,14 +2078,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.controls.replaceChildren();
     const {kind, item} = this.activeTarget;
     this.title.textContent = this.activeTarget.label;
-    if (kind === 'switch') {
-      this.controls.appendChild(this.makeButton(
-        this.lightOn ? 'Matikan lampu' : 'Nyalakan lampu',
-        'light-toggle',
-        this.lightOn,
-        true
-      ));
-    } else if (kind === 'lamp') {
+    if (kind === 'lamp') {
       const title = document.createElement('p');
       title.className = 'interaction-control__label';
       title.textContent = `Brightness · ${this.brightness}%`;
@@ -2047,13 +2089,6 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         button.value = String(value);
         this.controls.appendChild(button);
       }
-    } else if (kind === 'tv') {
-      this.controls.appendChild(this.makeButton(
-        this.audioState.tvOn ? 'Power: ON' : 'Power: OFF',
-        'tv-power',
-        this.audioState.tvOn,
-        true
-      ));
     } else if (kind === 'speaker') {
       const isLeft = this.getSpeakerSide(item) === 'left';
       const key = isLeft ? 'speakerLeftVolume' : 'speakerRightVolume';
@@ -2103,31 +2138,6 @@ AFRAME.registerComponent('ergonomics-gameplay', {
       playerStatus.dataset.playerComfortStatus = '';
       this.controls.append(temperatureRow, temperatureStatus, playerStatus);
       this.updateACTemperatureStatus();
-    } else if (kind === 'phone') {
-      this.controls.append(
-        this.makeButton('ON', 'phone-on', this.audioState.phoneOn, true),
-        this.makeButton('OFF', 'phone-off', !this.audioState.phoneOn, true)
-      );
-    } else if (kind === 'sofa' || kind === 'coffee-table') {
-      const editor = this.el.components['furniture-editor'];
-      const isMoving = editor?.grabbedItem === item;
-      if (kind === 'sofa' && this.missionIndex === 5) {
-        const title = document.createElement('p');
-        title.className = 'interaction-control__label';
-        title.textContent = 'Sesuaikan arah hadap dan posisi sofa, lalu atur coffee table agar Viewing Distance mencapai 100.';
-        this.controls.append(
-          title,
-          this.makeButton(isMoving ? 'Selesai Move Mode' : 'Move Mode', 'furniture-move', isMoving, true),
-          this.makeButton('Rotate Left (-15°)', 'furniture-rotate-left'),
-          this.makeButton('Rotate Right (+15°)', 'furniture-rotate-right')
-        );
-      } else {
-        this.controls.append(
-          this.makeButton(isMoving ? 'Selesai Move Mode' : 'Move Mode', 'furniture-move', isMoving, true),
-          this.makeButton('Rotate Left (-15°)', 'furniture-rotate-left'),
-          this.makeButton('Rotate Right (+15°)', 'furniture-rotate-right')
-        );
-      }
     }
   },
 
@@ -2138,6 +2148,11 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.panel?.removeEventListener('input', this.onPanelInput);
     this.doorPopup?.removeEventListener('click', this.onDoorPopupClick);
     this.enjoyFilmButton?.removeEventListener('click', this.onEnjoyFilmClick);
+    this.completionAudio?.removeEventListener('ended', this.onCompletionAudioEnded);
+    if (this.completionPopupFallbackTimeout) {
+      window.clearTimeout(this.completionPopupFallbackTimeout);
+    }
+    document.body.classList.remove('is-game-completed');
     document.removeEventListener('pointerdown', this.onTVUserGesture, true);
     document.removeEventListener('keydown', this.onTVUserGesture, true);
     document.removeEventListener('visibilitychange', this.onTVVisibilityChange);

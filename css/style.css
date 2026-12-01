@@ -79,15 +79,6 @@ body:not(.is-start-menu-open) #start-menu { visibility: hidden; opacity: 0; poin
 
 @media (max-width: 480px) { .start-menu__content { width: min(100% - 30px, 520px); }.mode-card { padding: 13px 15px; }.start-menu__footer { bottom: 16px; } }
 
-@media (max-width: 480px) {
-  #mission-text {
-    right: 12px;
-    bottom: 68px;
-    left: 12px;
-    max-width: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   #start-menu,
   .mode-card { transition: none; }
@@ -418,10 +409,73 @@ body.is-pointer-locked * {
   backdrop-filter: blur(8px);
 }
 
+#mission-text[hidden],
+#mission-toggle[hidden] { display: none; }
+
+#mission-toggle {
+  position: fixed;
+  z-index: 6;
+  bottom: 14px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid #9be1ca;
+  border-radius: 50%;
+  color: #10282c;
+  background: #9be1ca;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+  font: 800 24px/1 system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+#mission-toggle:hover,
+#mission-toggle:focus-visible {
+  outline: 3px solid rgb(155 225 202 / 42%);
+  outline-offset: 3px;
+  background: #b6f4d8;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  transform: scale(1.05);
+}
+
+#mission-toggle:active { transform: scale(.96); }
+
+#mission-text.is-opening {
+  transform-origin: left bottom;
+  animation: mission-morph-spring 520ms cubic-bezier(.2, 1.35, .35, 1) both;
+}
+
+@keyframes mission-morph-spring {
+  0% { opacity: 0; border-radius: 999px; transform: translate(-10px, 26px) scale(.16); }
+  68% { opacity: 1; border-radius: 16px; transform: translate(0, -3px) scale(1.035); }
+  100% { opacity: 1; border-radius: 10px; transform: translate(0) scale(1); }
+}
+
 #mission-text h2 { margin: 5px 0 6px; font-size: 16px; line-height: 1.3; }
 #mission-text h3 { margin: 10px 0 4px; color: #b7ddd0; font-size: 12px; }
 #mission-text p { margin: 0; color: #d3e2de; }
 .mission-panel__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #c4d6d1; font-size: 11px; font-weight: 700; }
+#mission-minimize {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: -5px -8px -5px 0;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 50%;
+  color: #eff8f7;
+  background: rgb(255 255 255 / 8%);
+  font: 700 22px/1 system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#mission-minimize:hover,
+#mission-minimize:focus-visible { outline: 2px solid #9be1ca; outline-offset: 2px; background: rgb(155 225 202 / 18%); }
 #mission-status { padding: 3px 7px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 999px; color: #ffdda0; }
 #mission-status[data-complete="true"] { border-color: #61dba1; color: #8af0bc; }
 #mission-objectives { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
@@ -430,16 +484,89 @@ body.is-pointer-locked * {
 .mission-objective__status { color: #ffdda0; font-size: 11px; white-space: nowrap; }
 #mission-objectives li[data-complete="true"] .mission-objective__status { color: #8af0bc; }
 
+@media (max-width: 640px) {
+  #mission-text {
+    right: 12px;
+    bottom: 68px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    max-height: min(42vh, 300px);
+    overflow-y: auto;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+
+  #mission-text h2 { font-size: 15px; }
+  #mission-text h3 { margin-top: 8px; }
+  #mission-objectives { gap: 4px; }
+  .mission-panel__meta { flex-wrap: wrap; gap: 5px; }
+
+  #ergonomics-panel {
+    top: 10px;
+    right: 10px;
+    width: min(147px, calc(100vw - 20px));
+    padding: 10px;
+    font-size: 11px;
+  }
+
+  #ergonomics-panel h1 { margin-bottom: 7px; font-size: 12px; }
+  .metric-row { gap: 3px 6px; margin: 5px 0; }
+  .metric-track { height: 4px; }
+
+  #mission-toggle { bottom: 12px; left: 12px; }
+  #mission-minimize { flex-basis: 44px; width: 44px; height: 44px; }
+}
+
+@media (max-width: 900px) {
+  body[data-mode="mobile"] #mission-text {
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 122px));
+    left: max(12px, env(safe-area-inset-left));
+    width: min(320px, calc(46vw - 24px));
+    max-height: min(40vh, 220px);
+    overflow-y: auto;
+    pointer-events: auto;
+    overscroll-behavior: contain;
+  }
+
+  body[data-mode="mobile"] #mission-toggle {
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 122px));
+    left: max(12px, env(safe-area-inset-left));
+  }
+
+  body[data-mode="mobile"] .mission-panel__meta { flex-wrap: wrap; gap: 5px; }
+
+  body[data-mode="mobile"] #ergonomics-panel {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    width: min(127px, calc(30.67vw - 8px));
+    padding: 8px;
+    font-size: 10px;
+  }
+
+  body[data-mode="mobile"] #ergonomics-panel h1 { margin-bottom: 5px; font-size: 11px; }
+  body[data-mode="mobile"] .metric-row { gap: 2px 5px; margin: 4px 0; }
+  body[data-mode="mobile"] .metric-track { height: 3px; }
+}
+
+body.is-start-menu-open #mission-toggle,
+body.is-cinema-mode #mission-toggle { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  #mission-text.is-opening { animation: none; }
+  #mission-toggle { transition: none; }
+}
+
 #game-completion-popup {
   position: fixed;
-  z-index: 40;
+  z-index: 1000;
   inset: 0;
   display: grid;
   place-items: center;
   padding: 24px;
   background: rgb(1 8 10 / 55%);
   backdrop-filter: blur(5px);
-  pointer-events: none;
+  pointer-events: auto;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   text-align: center;
 }
@@ -448,6 +575,29 @@ body.is-pointer-locked * {
 .game-completion-popup__panel { width: min(460px, 100%); padding: 30px 26px; border: 1px solid rgb(198 255 232 / 35%); border-radius: 18px; color: #eff8f5; background: #10282c; box-shadow: 0 22px 70px rgb(0 0 0 / 40%); }
 .game-completion-popup__panel h2 { margin: 0 0 10px; color: #9be1ca; font-size: clamp(24px, 6vw, 34px); letter-spacing: .04em; }
 .game-completion-popup__panel p { margin: 0; color: #d3e2de; font-size: 15px; line-height: 1.5; }
+
+body.is-game-completed #crosshair,
+body.is-game-completed #position-coordinates,
+body.is-game-completed #collision-debug-panel,
+body.is-game-completed #mission-text,
+body.is-game-completed #mission-toggle,
+body.is-game-completed #ergonomics-panel,
+body.is-game-completed #interaction-panel,
+body.is-game-completed #door-confirmation-dialog,
+body.is-game-completed #enjoy-film-popup,
+body.is-game-completed #f-interaction-popup,
+body.is-game-completed #gameplay-hint,
+body.is-game-completed #interaction-hint,
+body.is-game-completed #controller-status,
+body.is-game-completed #mobile-controls,
+body.is-game-completed #touch-look,
+body.is-game-completed #mobile-fullscreen-prompt,
+body.is-game-completed #mobile-orientation-overlay,
+body.is-game-completed #grab-controls,
+body.is-game-completed #start-menu,
+body.is-game-completed #settings-dialog {
+  display: none !important;
+}
 
 .enjoy-film-popup {
   position: fixed;
@@ -549,7 +699,7 @@ body.is-start-menu-open #mission-text {
   z-index: 4;
   top: 14px;
   right: 14px;
-  width: min(280px, calc(100vw - 28px));
+  width: min(187px, calc(100vw - 28px));
   padding: 14px;
   border: 1px solid rgb(255 255 255 / 28%);
   border-radius: 12px;

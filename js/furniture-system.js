@@ -179,6 +179,10 @@ AFRAME.registerComponent('furniture-editor', {
     this.onKeyDown = event => {
       if (event.repeat) return;
       if (event.code === 'KeyF') {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('input, textarea, select, button, [contenteditable="true"], [role="dialog"]:not([hidden])')
+        ) return;
         if (event.defaultPrevented) return;
         event.preventDefault();
         this.toggleGrab();
@@ -1194,6 +1198,7 @@ AFRAME.registerComponent('furniture-editor', {
         positionAfter: pose.position.toArray().map(value => Number(value.toFixed(2)))
       });
       item.moveModeStartPosition = null;
+      this.scene.components['ergonomics-gameplay']?.onFurniturePlaced?.(item);
       return;
     }
     if (!this.nearbyItem) return;
