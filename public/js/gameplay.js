@@ -1,6 +1,7 @@
 // @ts-nocheck
 import telephoneAudioUrl from '../../assets/telephone.aac?url';
 import acAudioUrl from '../../assets/ac.aac?url';
+import completionAudioUrl from '../../assets/completion.aac?url';
 import tvVideoOneUrl from '../tv_video/video-1.webm?url';
 import tvVideoTwoUrl from '../tv_video/video-2.webm?url';
 import tvAudioOneUrl from '../tv_video/audio-1.aac?url';
@@ -152,6 +153,11 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.cinemaFadeStarted = false;
     this.cinemaReloadScheduled = false;
     this.completionPopup = document.getElementById('game-completion-popup');
+    this.completionAudio = new Audio(completionAudioUrl);
+    this.completionAudio.preload = 'auto';
+    this.completionAudio.addEventListener('ended', () => {
+      if (this.completionPopup) this.completionPopup.hidden = true;
+    });
     this.enjoyFilmPopup = document.getElementById('enjoy-film-popup');
     this.enjoyFilmButton = document.getElementById('enjoy-film-confirm');
     this.cinemaRigStart = null;
@@ -1786,9 +1792,11 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         this.cinemaPhase = 'positioning';
         if (this.completionPopup) {
           this.completionPopup.hidden = false;
-          window.setTimeout(() => {
+          this.completionAudio.currentTime = 0;
+          this.completionAudio.play().catch(error => {
+            console.error('[gameplay] Completion audio could not be played.', error);
             this.completionPopup.hidden = true;
-          }, 3000);
+          });
         }
       } else {
         this.missionAdvanceAt = time + 1600;
