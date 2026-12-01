@@ -395,18 +395,24 @@ body.is-pointer-locked * {
 #mission-text {
   position: fixed;
   z-index: 6;
-  bottom: 68px;
-  left: 14px;
+  top: 50%;
+  left: max(14px, env(safe-area-inset-left));
+  width: clamp(280px, 20vw, 460px);
   max-width: min(460px, calc(100vw - 28px));
+  max-height: min(80vh, 640px);
+  max-height: min(80dvh, 640px);
   margin: 0;
   padding: 10px 14px;
   border: 1px solid rgb(255 255 255 / 24%);
   border-radius: 10px;
   color: #eff8f7;
   background: rgb(14 27 31 / 88%);
-  font: 400 13px/1.45 system-ui, sans-serif;
+  font: 400 clamp(12px, .8vw, 15px)/1.45 system-ui, sans-serif;
   pointer-events: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   backdrop-filter: blur(8px);
+  transform: translateY(-50%);
 }
 
 #mission-text[hidden],
@@ -415,8 +421,9 @@ body.is-pointer-locked * {
 #mission-toggle {
   position: fixed;
   z-index: 6;
-  bottom: 14px;
-  left: 14px;
+  top: 50%;
+  bottom: auto;
+  left: max(14px, env(safe-area-inset-left));
   display: grid;
   place-items: center;
   width: 48px;
@@ -431,6 +438,7 @@ body.is-pointer-locked * {
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
+  transform: translateY(-50%);
   transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -440,26 +448,26 @@ body.is-pointer-locked * {
   outline-offset: 3px;
   background: #b6f4d8;
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
-  transform: scale(1.05);
+  transform: translateY(-50%) scale(1.05);
 }
 
-#mission-toggle:active { transform: scale(.96); }
+#mission-toggle:active { transform: translateY(-50%) scale(.96); }
 
 #mission-text.is-opening {
-  transform-origin: left bottom;
+  transform-origin: left center;
   animation: mission-morph-spring 520ms cubic-bezier(.2, 1.35, .35, 1) both;
 }
 
 @keyframes mission-morph-spring {
-  0% { opacity: 0; border-radius: 999px; transform: translate(-10px, 26px) scale(.16); }
-  68% { opacity: 1; border-radius: 16px; transform: translate(0, -3px) scale(1.035); }
-  100% { opacity: 1; border-radius: 10px; transform: translate(0) scale(1); }
+  0% { opacity: 0; border-radius: 999px; transform: translateY(-50%) scale(.16); }
+  68% { opacity: 1; border-radius: 16px; transform: translateY(-50%) scale(1.035); }
+  100% { opacity: 1; border-radius: 10px; transform: translateY(-50%) scale(1); }
 }
 
-#mission-text h2 { margin: 5px 0 6px; font-size: 16px; line-height: 1.3; }
-#mission-text h3 { margin: 10px 0 4px; color: #b7ddd0; font-size: 12px; }
+#mission-text h2 { margin: 5px 0 6px; font-size: clamp(15px, 1vw, 19px); line-height: 1.3; }
+#mission-text h3 { margin: 10px 0 4px; color: #b7ddd0; font-size: clamp(12px, .75vw, 15px); }
 #mission-text p { margin: 0; color: #d3e2de; }
-.mission-panel__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #c4d6d1; font-size: 11px; font-weight: 700; }
+.mission-panel__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #c4d6d1; font-size: clamp(10px, .65vw, 12px); font-weight: 700; }
 #mission-minimize {
   flex: 0 0 44px;
   width: 44px;
@@ -481,23 +489,20 @@ body.is-pointer-locked * {
 #mission-objectives { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
 #mission-objectives li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; color: #eff8f7; }
 #mission-objectives li[data-complete="true"] > span:first-child { color: #b6d5ca; }
-.mission-objective__status { color: #ffdda0; font-size: 11px; white-space: nowrap; }
+.mission-objective__status { color: #ffdda0; font-size: clamp(10px, .65vw, 12px); white-space: nowrap; }
 #mission-objectives li[data-complete="true"] .mission-objective__status { color: #8af0bc; }
 
 @media (max-width: 640px) {
   #mission-text {
-    right: 12px;
-    bottom: 68px;
-    left: 12px;
-    width: auto;
-    max-width: none;
+    width: clamp(280px, 20vw, 460px);
+    max-width: calc(100vw - 24px);
     max-height: min(42vh, 300px);
     overflow-y: auto;
     padding: 9px 11px;
-    font-size: 12px;
+    font-size: clamp(12px, .8vw, 15px);
   }
 
-  #mission-text h2 { font-size: 15px; }
+  #mission-text h2 { font-size: clamp(15px, 1vw, 19px); }
   #mission-text h3 { margin-top: 8px; }
   #mission-objectives { gap: 4px; }
   .mission-panel__meta { flex-wrap: wrap; gap: 5px; }
@@ -514,26 +519,10 @@ body.is-pointer-locked * {
   .metric-row { gap: 3px 6px; margin: 5px 0; }
   .metric-track { height: 4px; }
 
-  #mission-toggle { bottom: 12px; left: 12px; }
   #mission-minimize { flex-basis: 44px; width: 44px; height: 44px; }
 }
 
 @media (max-width: 900px) {
-  body[data-mode="mobile"] #mission-text {
-    bottom: max(132px, calc(env(safe-area-inset-bottom) + 122px));
-    left: max(12px, env(safe-area-inset-left));
-    width: min(320px, calc(46vw - 24px));
-    max-height: min(40vh, 220px);
-    overflow-y: auto;
-    pointer-events: auto;
-    overscroll-behavior: contain;
-  }
-
-  body[data-mode="mobile"] #mission-toggle {
-    bottom: max(132px, calc(env(safe-area-inset-bottom) + 122px));
-    left: max(12px, env(safe-area-inset-left));
-  }
-
   body[data-mode="mobile"] .mission-panel__meta { flex-wrap: wrap; gap: 5px; }
 
   body[data-mode="mobile"] #ergonomics-panel {
@@ -548,6 +537,30 @@ body.is-pointer-locked * {
   body[data-mode="mobile"] .metric-row { gap: 2px 5px; margin: 4px 0; }
   body[data-mode="mobile"] .metric-track { height: 3px; }
 }
+
+body[data-mode="desktop"] #mission-text {
+  width: clamp(280px, 20vw, 460px);
+  max-width: min(460px, calc(100vw - 28px));
+  font-size: clamp(12px, .8vw, 15px);
+}
+
+body[data-mode="desktop"] #mission-text h2 { font-size: clamp(15px, 1vw, 19px); }
+
+body[data-mode="mobile"] #mission-text {
+  width: clamp(200px, 20vw, 320px);
+  max-width: calc(100vw - 24px);
+  max-height: min(28dvh, 220px);
+  overflow-y: auto;
+  padding: clamp(8px, 1vw, 11px);
+  font-size: clamp(11px, 1.5vw, 13px);
+  pointer-events: auto;
+  overscroll-behavior: contain;
+}
+
+body[data-mode="mobile"] #mission-text h2 { font-size: clamp(13px, 1.7vw, 17px); }
+body[data-mode="mobile"] #mission-text h3 { font-size: clamp(11px, 1.2vw, 13px); }
+body[data-mode="mobile"] .mission-panel__meta,
+body[data-mode="mobile"] .mission-objective__status { font-size: clamp(10px, 1.2vw, 12px); }
 
 body.is-start-menu-open #mission-toggle,
 body.is-cinema-mode #mission-toggle { display: none; }
