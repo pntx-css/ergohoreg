@@ -1,0 +1,46 @@
+<div id="cinema-blackout" aria-hidden="true"></div>
+<section id="cinema-ending" class="cinema-ending" aria-hidden="true" hidden>
+  <svg class="cinema-ending__grain" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <filter id="cinema-film-grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+      <feComponentTransfer>
+        <feFuncA type="table" tableValues="0 .14" />
+      </feComponentTransfer>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#cinema-film-grain)" />
+  </svg>
+  <h2 class="cinema-ending__title" aria-hidden="true">THE END</h2>
+  <div class="cinema-ending__opening" aria-hidden="true">
+    <p class="cinema-ending__opening-card cinema-ending__story-title" aria-hidden="true">A STORY MADE WITH LOVE</p>
+    <p class="cinema-ending__opening-card cinema-ending__role" aria-hidden="true">A FILM BY</p>
+    <p class="cinema-ending__opening-card cinema-ending__name" aria-hidden="true">TIM 7</p>
+  </div>
+  <div class="cinema-ending__roll" aria-hidden="true">
+    <div class="cinema-ending__crawl">
+      <p class="cinema-ending__role">PRODUCED BY</p>
+      <p class="cinema-ending__name">TIM 7</p>
+      <p class="cinema-ending__role">DIRECTED BY</p>
+      <p class="cinema-ending__name">TIM 7</p>
+      <p class="cinema-ending__role">CAST &amp; CREW</p>
+      <p class="cinema-ending__name">Arfan</p>
+      <p class="cinema-ending__name">Satrio</p>
+      <p class="cinema-ending__name">Zada</p>
+      <p class="cinema-ending__name">Azhari (AFK)</p>
+      <p class="cinema-ending__role">DEVELOPED BY</p>
+      <p class="cinema-ending__name">TIM 7</p>
+      <p class="cinema-ending__role">SPECIAL THANKS</p>
+      <p class="cinema-ending__detail">TO EVERY LITTLE MOMENT<br>THAT MADE THIS STORY SPECIAL.</p>
+      <p class="cinema-ending__role">SOUNDTRACK</p>
+      <p class="cinema-ending__detail">THE MUSIC THAT ACCOMPANIED<br>THIS JOURNEY.</p>
+    </div>
+  </div>
+  <div class="cinema-ending__final" aria-hidden="true">
+    <div class="cinema-ending__final-card cinema-ending__final-message" aria-hidden="true">
+      SOME STORIES<br>NEVER REALLY END.<br><br>THEY JUST BECOME<br>MEMORIES.
+    </div>
+    <div class="cinema-ending__final-card cinema-ending__final-message" aria-hidden="true">
+      THANK YOU<br>FOR BEING PART OF THIS STORY.<br><br><span class="cinema-ending__final-name">TIM 7</span>
+    </div>
+  </div>
+</section>

@@ -1,4 +1,7 @@
+/// <reference types="vite/client" />
+
 import type { Entity, Scene } from 'aframe';
+import endingMarkup from './ending.html?raw';
 import '../public/js/gameplay.js';
 import { DesktopController } from './controllers/DesktopController';
 import { MobileController } from './controllers/MobileController';
@@ -141,6 +144,14 @@ function onSceneLoaded(): void {
   startActiveController();
 }
 
+function mountCinemaEnding(): void {
+  const mount = document.getElementById('cinema-ending-mount');
+  if (!mount) throw new Error('[main] #cinema-ending-mount is missing.');
+  if (document.getElementById('cinema-blackout')) return;
+  mount.insertAdjacentHTML('beforeend', endingMarkup);
+}
+
+mountCinemaEnding();
 initModePicker();
 sceneEl?.setAttribute('ergonomics-gameplay', '');
 if (sceneEl?.hasLoaded) {

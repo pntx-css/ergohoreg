@@ -33,6 +33,17 @@ export const SPATIAL_AUDIO_CONFIG = {
 const LIGHTING_SCORES = {25: 35, 50: 75, 75: 100, 100: 40};
 const LIGHT_LEVELS = {25: 0.34, 50: 0.67, 75: 1, 100: 1.34};
 const MISSION_COUNT = 6;
+const CINEMA_ENDING_TIMELINE = Object.freeze({
+  triggerDelayMs: 700,
+  totalDurationMs: 45000,
+  grainJitterMs: 180,
+  theEnd: {startMs: 0, fadeMs: 700, holdMs: 1700},
+  opening: {startMs: 3100, fadeMs: 250, cardDurationsMs: [5700, 5700, 5800]},
+  rolling: {startMs: 20300, durationMs: 18500, fadeMs: 400},
+  postRollingDelayMs: 800,
+  final: {fadeMs: 400, cardDurationsMs: [2000, 2000]},
+  finalBlack: {durationMs: 1400}
+});
 const SPEAKER_FACING_DOT = Math.cos(THREE.MathUtils.degToRad(60));
 const ERGOSIM_URL = 'https://projek-2-enuma.vercel.app/';
 
@@ -140,6 +151,10 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.missionText = document.getElementById('mission-text');
     this.missionToggle = document.getElementById('mission-toggle');
     this.missionMinimize = document.getElementById('mission-minimize');
+    this.missionFitFrame = 0;
+    this.onMissionResize = () => this.scheduleMissionFit();
+    window.addEventListener('resize', this.onMissionResize);
+    window.visualViewport?.addEventListener('resize', this.onMissionResize);
     this.missionCollapsed = false;
     this.onMissionToggle = () => this.setMissionCollapsed(false);
     this.onMissionMinimize = () => this.setMissionCollapsed(true);
@@ -159,6 +174,36 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.cinemaStartedAt = 0;
     this.cinemaFadeStarted = false;
     this.cinemaReloadScheduled = false;
+    this.cinemaSequenceStarted = false;
+    this.cinemaSequenceTimeout = 0;
+    this.cinemaSequenceStartedAt = 0;
+    this.cinemaSequenceTimers = [];
+    this.cinemaBlackout = document.getElementById('cinema-blackout');
+    this.cinemaEnding = document.getElementById('cinema-ending');
+    this.cinemaEndTitle = this.cinemaEnding?.querySelector('.cinema-ending__title');
+    this.cinemaOpening = this.cinemaEnding?.querySelector('.cinema-ending__opening');
+    this.cinemaOpeningCards = [...(this.cinemaOpening?.querySelectorAll('.cinema-ending__opening-card') || [])];
+    this.cinemaCreditsRoll = this.cinemaEnding?.querySelector('.cinema-ending__roll');
+    this.cinemaCreditsCrawl = this.cinemaEnding?.querySelector('.cinema-ending__crawl');
+    this.cinemaFinal = this.cinemaEnding?.querySelector('.cinema-ending__final');
+    this.cinemaFinalCards = [...(this.cinemaEnding?.querySelectorAll('.cinema-ending__final-card') || [])];
+    this.cinemaEnding?.style.setProperty('--cinema-the-end-fade-ms', `${CINEMA_ENDING_TIMELINE.theEnd.fadeMs}ms`);
+    this.cinemaEnding?.style.setProperty('--cinema-opening-fade-ms', `${CINEMA_ENDING_TIMELINE.opening.fadeMs}ms`);
+    this.cinemaEnding?.style.setProperty('--cinema-roll-fade-ms', `${CINEMA_ENDING_TIMELINE.rolling.fadeMs}ms`);
+    this.cinemaEnding?.style.setProperty('--cinema-final-fade-ms', `${CINEMA_ENDING_TIMELINE.final.fadeMs}ms`);
+    this.cinemaEnding?.style.setProperty('--cinema-black-fade-ms', `${CINEMA_ENDING_TIMELINE.finalBlack.durationMs}ms`);
+    this.cinemaEnding?.style.setProperty('--cinema-grain-jitter-ms', `${CINEMA_ENDING_TIMELINE.grainJitterMs}ms`);
+    this.cinemaCreditsCrawl?.style.setProperty('--cinema-roll-duration-ms', `${CINEMA_ENDING_TIMELINE.rolling.durationMs}ms`);
+    this.onCinemaBlackoutTransitionEnd = event => {
+      if (event.target !== this.cinemaBlackout || event.propertyName !== 'opacity' ||
+          !this.cinemaFadeStarted || this.cinemaPhase !== 'cinematic' ||
+          this.cinemaSequenceStarted || this.cinemaSequenceTimeout) return;
+      this.cinemaSequenceTimeout = window.setTimeout(() => {
+        this.cinemaSequenceTimeout = 0;
+        this.startCinemaEndingSequence();
+      }, CINEMA_ENDING_TIMELINE.triggerDelayMs);
+    };
+    this.cinemaBlackout?.addEventListener('transitionend', this.onCinemaBlackoutTransitionEnd);
     this.completionPopup = document.getElementById('game-completion-popup');
     this.completionAudio = new Audio(completionAudioUrl);
     this.completionAudio.preload = 'auto';
@@ -814,7 +859,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         ? 'Furniture tidak dapat diputar karena ruang putarnya terhalang.'
         : 'Rotasi dihentikan agar speaker tidak menembus furnitur.'
       : this.moveItem
-        ? 'WASD untuk menggeser · F untuk menyelesaikan penataan'
+        ? 'WASD untuk menggeser · Q/R untuk memutar · F untuk menyelesaikan penataan'
         : target
           ? `Tekan F untuk berinteraksi · ${target.label}`
           : '';
@@ -1804,6 +1849,33 @@ AFRAME.registerComponent('ergonomics-gameplay', {
       item.append(text, status);
       this.missionObjectives.appendChild(item);
     }
+    this.scheduleMissionFit();
+  },
+
+  scheduleMissionFit() {
+    if (this.missionFitFrame) cancelAnimationFrame(this.missionFitFrame);
+    this.missionFitFrame = requestAnimationFrame(() => {
+      this.missionFitFrame = 0;
+      this.fitMissionText();
+    });
+  },
+
+  fitMissionText() {
+    if (!this.missionText) return;
+    if (this.missionText.hidden || document.body.dataset.mode !== 'mobile') {
+      this.missionText.style.removeProperty('--mission-fit-scale');
+      return;
+    }
+
+    this.missionText.style.setProperty('--mission-fit-scale', '1');
+    const maxWidth = Math.max(0, window.innerWidth / 3 - 2);
+    const maxHeight = Math.max(0, (window.visualViewport?.height || window.innerHeight) / 3 - 2);
+    const scale = Math.min(
+      1,
+      maxWidth / this.missionText.scrollWidth,
+      maxHeight / this.missionText.scrollHeight
+    );
+    this.missionText.style.setProperty('--mission-fit-scale', String(scale));
   },
 
   setMissionCollapsed(collapsed) {
@@ -1822,7 +1894,10 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     }
 
     requestAnimationFrame(() => {
-      if (!this.missionCollapsed) this.missionText.classList.add('is-opening');
+      if (!this.missionCollapsed) {
+        this.missionText.classList.add('is-opening');
+        this.scheduleMissionFit();
+      }
     });
     this.missionMinimize?.focus();
   },
@@ -1973,6 +2048,26 @@ AFRAME.registerComponent('ergonomics-gameplay', {
     this.cinemaStartedAt = performance.now();
     this.cinemaFadeStarted = false;
     this.cinemaReloadScheduled = false;
+    this.cinemaSequenceStarted = false;
+    if (this.cinemaSequenceTimeout) window.clearTimeout(this.cinemaSequenceTimeout);
+    this.cinemaSequenceTimeout = 0;
+    this.cinemaSequenceStartedAt = 0;
+    this.cinemaSequenceTimers.forEach(timer => window.clearTimeout(timer));
+    this.cinemaSequenceTimers = [];
+    if (this.cinemaEnding) {
+      this.cinemaEnding.hidden = true;
+      this.cinemaEnding.classList.remove('is-fading-out');
+      this.cinemaEnding.setAttribute('aria-hidden', 'true');
+    }
+    this.cinemaEndTitle?.classList.remove('is-visible');
+    this.cinemaEndTitle?.setAttribute('aria-hidden', 'true');
+    this.cinemaOpening?.setAttribute('aria-hidden', 'true');
+    this.cinemaFinal?.setAttribute('aria-hidden', 'true');
+    this.cinemaCreditsRoll?.classList.remove('is-visible');
+    this.cinemaCreditsRoll?.setAttribute('aria-hidden', 'true');
+    this.cinemaCreditsCrawl?.classList.remove('is-rolling');
+    this.cinemaOpeningCards.forEach(card => this.setCinemaStageVisible(card, false));
+    this.cinemaFinalCards.forEach(card => this.setCinemaStageVisible(card, false));
     this.cinemaRigStart = playerRig.object3D.position.clone();
     this.cinemaRigEnd = this.cinemaRigStart.clone().addScaledVector(positionStatus.directionToTV, -0.06);
     this.cinemaCameraStart = cameraEntity.object3D.position.clone();
@@ -2040,10 +2135,127 @@ AFRAME.registerComponent('ergonomics-gameplay', {
       this.cinemaFadeStarted = true;
       document.body.classList.add('is-cinema-fading');
     }
-    if (elapsed >= 6500 && !this.cinemaReloadScheduled) {
+  },
+
+  scheduleCinemaSequenceStepAt(offsetMs, callback) {
+    const timer = window.setTimeout(() => {
+      this.cinemaSequenceTimers = this.cinemaSequenceTimers.filter(activeTimer => activeTimer !== timer);
+      if (!this.cinemaSequenceStarted || this.cinemaPhase !== 'cinematic') return;
+      callback();
+    }, Math.max(0, this.cinemaSequenceStartedAt + offsetMs - performance.now()));
+    this.cinemaSequenceTimers.push(timer);
+  },
+
+  setCinemaStageVisible(stage, visible) {
+    if (!stage) return;
+    stage.classList.toggle('is-visible', visible);
+    stage.setAttribute('aria-hidden', String(!visible));
+  },
+
+  startCinemaEndingSequence() {
+    if (this.cinemaPhase !== 'cinematic' || this.cinemaSequenceStarted) return;
+    if (!this.cinemaEnding || !this.cinemaEndTitle || this.cinemaOpeningCards.length !== 3 ||
+        !this.cinemaCreditsRoll || !this.cinemaCreditsCrawl || this.cinemaFinalCards.length !== 2) {
+      console.error('[gameplay] The cinema ending credits UI is incomplete.');
       this.cinemaReloadScheduled = true;
       window.location.reload();
+      return;
     }
+
+    this.cinemaSequenceStarted = true;
+    this.cinemaSequenceStartedAt = performance.now();
+    this.cinemaEnding.hidden = false;
+    this.cinemaEnding.classList.remove('is-fading-out');
+    this.cinemaEnding.setAttribute('aria-hidden', 'false');
+    this.cinemaEnding.offsetWidth;
+    this.setCinemaStageVisible(this.cinemaEndTitle, true);
+
+    const {
+      theEnd,
+      opening,
+      rolling,
+      postRollingDelayMs,
+      final,
+      finalBlack,
+      totalDurationMs
+    } = CINEMA_ENDING_TIMELINE;
+    const finalStartMs = rolling.startMs + rolling.durationMs + postRollingDelayMs;
+    const finalCardsDurationMs = final.cardDurationsMs.reduce((sum, durationMs) => sum + durationMs, 0);
+    const finalBlackStartMs = finalStartMs + finalCardsDurationMs;
+    this.scheduleCinemaSequenceStepAt(
+      theEnd.startMs + theEnd.fadeMs + theEnd.holdMs,
+      () => this.setCinemaStageVisible(this.cinemaEndTitle, false)
+    );
+
+    let openingCardStartMs = opening.startMs;
+    opening.cardDurationsMs.forEach((durationMs, index) => {
+      const cardIndex = index;
+      this.scheduleCinemaSequenceStepAt(
+        openingCardStartMs,
+        () => this.showCinemaOpeningCard(cardIndex)
+      );
+      this.scheduleCinemaSequenceStepAt(
+        openingCardStartMs + durationMs - opening.fadeMs,
+        () => this.setCinemaStageVisible(this.cinemaOpeningCards[cardIndex], false)
+      );
+      openingCardStartMs += durationMs;
+    });
+
+    this.scheduleCinemaSequenceStepAt(rolling.startMs, () => {
+      this.cinemaOpening.setAttribute('aria-hidden', 'true');
+      this.cinemaCreditsRoll.setAttribute('aria-hidden', 'false');
+      this.cinemaCreditsRoll.classList.add('is-visible');
+      this.cinemaCreditsCrawl.classList.add('is-rolling');
+    });
+
+    this.scheduleCinemaSequenceStepAt(finalStartMs, () => {
+      this.cinemaCreditsRoll.classList.remove('is-visible');
+      this.cinemaCreditsRoll.setAttribute('aria-hidden', 'true');
+      this.cinemaFinal?.setAttribute('aria-hidden', 'false');
+      this.showCinemaFinalCard(0);
+    });
+
+    let finalCardStartMs = finalStartMs;
+    final.cardDurationsMs.forEach((durationMs, index) => {
+      const cardIndex = index;
+      this.scheduleCinemaSequenceStepAt(
+        index === final.cardDurationsMs.length - 1
+          ? finalBlackStartMs
+          : finalCardStartMs + durationMs - final.fadeMs,
+        () => this.setCinemaStageVisible(this.cinemaFinalCards[cardIndex], false)
+      );
+      if (index > 0) {
+        this.scheduleCinemaSequenceStepAt(
+          finalCardStartMs,
+          () => this.showCinemaFinalCard(cardIndex)
+        );
+      }
+      finalCardStartMs += durationMs;
+    });
+
+    this.scheduleCinemaSequenceStepAt(finalBlackStartMs, () => {
+      this.cinemaFinal?.setAttribute('aria-hidden', 'true');
+      this.cinemaEnding.classList.add('is-fading-out');
+    });
+    this.scheduleCinemaSequenceStepAt(totalDurationMs, () => {
+      if (this.cinemaReloadScheduled) return;
+      this.cinemaReloadScheduled = true;
+      window.location.reload();
+    });
+  },
+
+  showCinemaOpeningCard(index) {
+    this.cinemaOpening.setAttribute('aria-hidden', 'false');
+    this.cinemaOpeningCards.forEach((card, cardIndex) => {
+      this.setCinemaStageVisible(card, cardIndex === index);
+    });
+  },
+
+  showCinemaFinalCard(index) {
+    this.cinemaFinal?.setAttribute('aria-hidden', 'false');
+    this.cinemaFinalCards.forEach((card, cardIndex) => {
+      this.setCinemaStageVisible(card, cardIndex === index);
+    });
   },
 
   makeButton(label, action, active = false, toggle = false) {
@@ -2142,6 +2354,14 @@ AFRAME.registerComponent('ergonomics-gameplay', {
   },
 
   remove() {
+    this.cinemaBlackout?.removeEventListener('transitionend', this.onCinemaBlackoutTransitionEnd);
+    if (this.cinemaSequenceTimeout) window.clearTimeout(this.cinemaSequenceTimeout);
+    this.cinemaSequenceTimeout = 0;
+    this.cinemaSequenceTimers.forEach(timer => window.clearTimeout(timer));
+    this.cinemaSequenceTimers = [];
+    window.removeEventListener('resize', this.onMissionResize);
+    window.visualViewport?.removeEventListener('resize', this.onMissionResize);
+    if (this.missionFitFrame) cancelAnimationFrame(this.missionFitFrame);
     window.removeEventListener('keydown', this.onKeyDown, true);
     window.removeEventListener('click', this.onCanvasClick, true);
     this.panel?.removeEventListener('click', this.onPanelClick);

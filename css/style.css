@@ -2,6 +2,17 @@
   box-sizing: border-box;
 }
 
+:root {
+  --mobile-ui-gutter: clamp(12px, 3vw, 20px);
+  --mobile-ui-padding: clamp(12px, 4vw, 20px);
+  --mobile-ui-gap: clamp(8px, 2.5vw, 14px);
+  --mobile-ui-font-size: clamp(12px, 3.5vw, 15px);
+  --mobile-ui-small-font-size: clamp(10px, 2.8vw, 12px);
+  --mobile-ui-title-size: clamp(20px, 5.8vw, 28px);
+  --mobile-ui-touch-target: 44px;
+  --mobile-ui-dialog-width: min(460px, calc(100vw - var(--mobile-ui-gutter) - var(--mobile-ui-gutter)));
+}
+
 html,
 body {
   width: 100%;
@@ -86,10 +97,6 @@ body:not(.is-start-menu-open) #start-menu { visibility: hidden; opacity: 0; poin
 
 .a-enter-vr {
   display: none !important;
-}
-
-body.xr-capable .a-enter-vr {
-  display: block !important;
 }
 
 #touch-look {
@@ -526,13 +533,15 @@ body[data-mode="mobile"] #position-coordinates {
 
 body[data-mode="mobile"] #mission-text {
   left: max(12px, env(safe-area-inset-left));
-  width: min(520px, 62vw);
+  width: min(520px, 33.333vw);
   max-width: min(33.333vw, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  box-sizing: border-box;
   padding: var(--hud-panel-padding);
   border-radius: var(--hud-panel-radius);
   font-size: var(--hud-body-size);
   line-height: 1.22;
   pointer-events: none;
+  zoom: var(--mission-fit-scale, 1);
 }
 
 body[data-mode="mobile"] #mission-text h2 {
@@ -640,7 +649,6 @@ body[data-mode="mobile"] #mobile-interact {
     --hud-control-gutter: clamp(8px, 1.3vw, 12px);
   }
 
-  body[data-mode="mobile"] #mission-text { width: min(660px, 66vw); }
   body[data-mode="mobile"] #ergonomics-panel { width: min(220px, max(150px, 28vw)); }
   body[data-mode="mobile"] #mission-minimize {
     flex-basis: 34px;
@@ -701,8 +709,7 @@ body[data-mode="mobile"] #mobile-interact {
   body[data-mode="mobile"] #mission-objectives li { gap: 2px; }
 }
 
-body.is-start-menu-open #mission-toggle,
-body.is-cinema-mode #mission-toggle { display: none; }
+body.is-start-menu-open #mission-toggle { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   #mission-text.is-opening { animation: none; }
@@ -774,43 +781,6 @@ body.is-game-completed #settings-dialog {
 .enjoy-film-popup__panel button:hover,
 .enjoy-film-popup__panel button:focus-visible { outline: 3px solid rgb(142 222 192 / 32%); outline-offset: 3px; background: #b6f4d8; transform: translateY(-1px); }
 .enjoy-film-popup__panel button:active { transform: scale(.97); }
-
-#cinema-blackout {
-  display: none;
-  position: fixed;
-  z-index: 10000;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 800ms ease;
-}
-
-body.is-cinema-mode #cinema-blackout { display: block; }
-body.is-cinema-fading #cinema-blackout { opacity: 1; }
-
-body.is-cinema-mode #crosshair,
-body.is-cinema-mode #mission-text,
-body.is-cinema-mode #ergonomics-panel,
-body.is-cinema-mode #gameplay-hint,
-body.is-cinema-mode #interaction-hint,
-body.is-cinema-mode #controller-status,
-body.is-cinema-mode #position-coordinates,
-body.is-cinema-mode #touch-look,
-body.is-cinema-mode #mobile-controls,
-body.is-cinema-mode #mobile-fullscreen-prompt,
-body.is-cinema-mode #mobile-orientation-overlay,
-body.is-cinema-mode #game-completion-popup,
-body.is-cinema-mode #enjoy-film-popup,
-body.is-cinema-mode #interaction-panel,
-body.is-cinema-mode #door-confirmation-dialog,
-body.is-cinema-mode #f-interaction-popup,
-body.is-cinema-mode #grab-controls,
-body.is-cinema-mode #collision-debug-panel,
-body.is-cinema-mode #start-menu,
-body.is-cinema-mode #settings-dialog {
-  display: none !important;
-}
 
 body.is-start-menu-open #mission-text {
   display: none;
@@ -1168,4 +1138,183 @@ body.is-start-menu-open #gameplay-hint {
     width: var(--hud-interact-size, 62px);
     height: var(--hud-interact-size, 62px);
   }
+}
+
+@media (max-width: 640px) {
+  #start-menu .start-menu__content {
+    width: min(520px, calc(100vw - var(--mobile-ui-gutter) - var(--mobile-ui-gutter)));
+  }
+
+  #start-menu .start-menu__intro {
+    margin-bottom: var(--mobile-ui-gap);
+    font-size: var(--mobile-ui-font-size);
+  }
+
+  #start-menu .mode-picker { gap: var(--mobile-ui-gap); }
+  #start-menu .mode-card {
+    min-height: 56px;
+    padding: var(--mobile-ui-gap) var(--mobile-ui-padding);
+  }
+  #start-menu .mode-card__text strong { font-size: var(--mobile-ui-font-size); }
+  #start-menu .mode-card__text small { font-size: var(--mobile-ui-small-font-size); }
+  #settings-toggle {
+    min-height: var(--mobile-ui-touch-target);
+    margin-top: var(--mobile-ui-gap);
+    padding: 8px var(--mobile-ui-padding);
+    font-size: var(--mobile-ui-font-size);
+  }
+
+  .settings-dialog {
+    padding: max(var(--mobile-ui-gutter), env(safe-area-inset-top))
+      max(var(--mobile-ui-gutter), env(safe-area-inset-right))
+      max(var(--mobile-ui-gutter), env(safe-area-inset-bottom))
+      max(var(--mobile-ui-gutter), env(safe-area-inset-left));
+  }
+
+  .settings-dialog__panel {
+    width: var(--mobile-ui-dialog-width);
+    max-height: min(80vh, 680px);
+    max-height: min(80dvh, 680px);
+    overflow-y: auto;
+    padding: var(--mobile-ui-padding);
+  }
+
+  .settings-dialog__heading { gap: var(--mobile-ui-gap); margin-bottom: var(--mobile-ui-gap); }
+  .settings-dialog__heading h2 { font-size: var(--mobile-ui-title-size); }
+  .settings-close {
+    min-height: var(--mobile-ui-touch-target);
+    padding: 0 var(--mobile-ui-gap);
+    font-size: var(--mobile-ui-small-font-size);
+  }
+  .settings-row {
+    grid-template-columns: minmax(0, 1fr) minmax(72px, 1fr) 36px;
+    gap: 8px;
+    padding: var(--mobile-ui-gap) 0;
+    font-size: var(--mobile-ui-small-font-size);
+  }
+  .settings-row input[type="range"] { min-height: var(--mobile-ui-touch-target); }
+  .settings-row--toggle { min-height: var(--mobile-ui-touch-target); }
+  .settings-row--toggle input { width: 24px; height: 24px; }
+  .settings-dialog__note { font-size: var(--mobile-ui-small-font-size); }
+}
+
+body[data-mode="mobile"] #door-confirmation-dialog,
+body[data-mode="mobile"] #game-completion-popup,
+body[data-mode="mobile"] .enjoy-film-popup,
+body[data-mode="mobile"] .f-interaction-popup {
+  padding: var(--mobile-ui-gutter);
+}
+
+body[data-mode="mobile"] .door-confirmation-dialog__panel,
+body[data-mode="mobile"] .game-completion-popup__panel,
+body[data-mode="mobile"] .enjoy-film-popup__panel,
+body[data-mode="mobile"] .f-interaction-popup__panel {
+  max-height: min(80vh, 640px);
+  max-height: min(80dvh, 640px);
+  overflow-y: auto;
+  padding: var(--mobile-ui-padding);
+  border-radius: clamp(12px, 3.5vw, 18px);
+}
+
+body[data-mode="mobile"] .door-confirmation-dialog__panel { width: min(420px, var(--mobile-ui-dialog-width)); }
+body[data-mode="mobile"] .game-completion-popup__panel { width: var(--mobile-ui-dialog-width); }
+body[data-mode="mobile"] .enjoy-film-popup__panel,
+body[data-mode="mobile"] .f-interaction-popup__panel { width: min(380px, var(--mobile-ui-dialog-width)); }
+
+body[data-mode="mobile"] .door-confirmation-dialog__panel h2,
+body[data-mode="mobile"] .game-completion-popup__panel h2,
+body[data-mode="mobile"] .enjoy-film-popup__panel h2,
+body[data-mode="mobile"] .f-interaction-popup__heading h2 {
+  font-size: var(--mobile-ui-title-size);
+}
+
+body[data-mode="mobile"] .door-confirmation-dialog__actions {
+  gap: var(--mobile-ui-gap);
+  margin-top: var(--mobile-ui-padding);
+}
+
+body[data-mode="mobile"] .door-confirmation-dialog__actions button,
+body[data-mode="mobile"] .enjoy-film-popup__panel button,
+body[data-mode="mobile"] .f-interaction-popup__heading button,
+body[data-mode="mobile"] .interaction-panel button,
+body[data-mode="mobile"] .mobile-fullscreen-button {
+  min-height: var(--mobile-ui-touch-target);
+  font-size: var(--mobile-ui-small-font-size);
+}
+
+body[data-mode="mobile"] .door-confirmation-dialog__actions button {
+  min-width: 72px;
+  padding: 0 var(--mobile-ui-gap);
+}
+
+body[data-mode="mobile"] .enjoy-film-popup__panel button {
+  min-width: 100px;
+  margin-top: var(--mobile-ui-padding);
+  padding: 0 var(--mobile-ui-padding);
+}
+
+body[data-mode="mobile"] .game-completion-popup__panel p,
+body[data-mode="mobile"] .f-interaction-popup #f-interaction-content {
+  font-size: var(--mobile-ui-font-size);
+}
+
+body[data-mode="mobile"] .f-interaction-popup__heading { gap: var(--mobile-ui-gap); }
+body[data-mode="mobile"] .f-interaction-popup__heading button { padding: 0 var(--mobile-ui-gap); }
+body[data-mode="mobile"] .f-interaction-popup #f-interaction-content { margin-top: var(--mobile-ui-gap); }
+
+body[data-mode="mobile"] .interaction-panel {
+  right: max(var(--mobile-ui-gutter), env(safe-area-inset-right));
+  bottom: max(var(--mobile-ui-gutter), env(safe-area-inset-bottom));
+  width: min(360px, var(--mobile-ui-dialog-width));
+  max-height: min(60vh, 460px);
+  max-height: min(60dvh, 460px);
+  padding: var(--mobile-ui-padding);
+  border-radius: clamp(10px, 3vw, 14px);
+  font-size: var(--mobile-ui-small-font-size);
+}
+
+body[data-mode="mobile"] .interaction-panel__heading { gap: var(--mobile-ui-gap); }
+body[data-mode="mobile"] .interaction-panel__heading h2 { font-size: var(--mobile-ui-title-size); }
+body[data-mode="mobile"] .interaction-panel button { padding: 8px var(--mobile-ui-gap); }
+
+body[data-mode="mobile"] #mission-minimize {
+  flex-basis: var(--mobile-ui-touch-target);
+  width: var(--mobile-ui-touch-target);
+  height: var(--mobile-ui-touch-target);
+}
+
+body[data-mode="mobile"] #mission-toggle {
+  min-width: var(--mobile-ui-touch-target);
+  min-height: var(--mobile-ui-touch-target);
+}
+
+body[data-mode="mobile"] .mobile-orientation-overlay__panel {
+  width: var(--mobile-ui-dialog-width);
+  gap: var(--mobile-ui-gap);
+}
+
+body[data-mode="mobile"] .mobile-orientation-icon {
+  width: clamp(64px, 18vw, 96px);
+  height: clamp(64px, 18vw, 96px);
+}
+
+body[data-mode="mobile"] .mobile-orientation-overlay__panel h1 {
+  font-size: var(--mobile-ui-title-size);
+}
+
+body[data-mode="mobile"] #mobile-orientation-hint,
+body[data-mode="mobile"] #mobile-fullscreen-hint {
+  font-size: var(--mobile-ui-small-font-size);
+}
+
+body[data-mode="mobile"] #mobile-fullscreen-prompt {
+  gap: var(--mobile-ui-gap);
+  width: var(--mobile-ui-dialog-width);
+  padding: var(--mobile-ui-gap) var(--mobile-ui-padding);
+  border-radius: clamp(10px, 3vw, 14px);
+  font-size: var(--mobile-ui-small-font-size);
+}
+
+body[data-mode="mobile"] #mobile-fullscreen-prompt .mobile-fullscreen-button {
+  padding: 0 var(--mobile-ui-gap);
 }
