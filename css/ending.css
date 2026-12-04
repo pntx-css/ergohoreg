@@ -38,11 +38,11 @@ body.is-cinema-mode #settings-dialog {
 }
 
 .cinema-ending {
-  --cinema-the-end-fade-ms: 1000ms;
+  --cinema-the-end-fade-ms: 700ms;
   --cinema-opening-fade-ms: 250ms;
-  --cinema-roll-fade-ms: 500ms;
+  --cinema-roll-fade-ms: 400ms;
   --cinema-final-fade-ms: 500ms;
-  --cinema-black-fade-ms: 2000ms;
+  --cinema-black-fade-ms: 1400ms;
   --cinema-grain-jitter-ms: 180ms;
   position: fixed;
   z-index: 10001;
@@ -111,8 +111,15 @@ body.is-cinema-mode #settings-dialog {
   transition: opacity var(--cinema-opening-fade-ms) ease;
 }
 
-.cinema-ending__opening-card.is-visible { opacity: 1; }
+.cinema-ending__opening-card.is-visible {
+  opacity: 1;
+}
 
+/* Animasi khusus tulisan TIM 7 */
+.cinema-ending__opening .cinema-ending__name.is-visible {
+  animation: cinema-tim7-zoom 5550ms ease-in-out forwards;
+  transform-origin: center center;
+}
 .cinema-ending__story-title {
   font: 400 clamp(1.1rem, 4vw, 2rem)/1.4 Georgia, "Times New Roman", serif;
   letter-spacing: .12em;
@@ -192,4 +199,31 @@ body.is-cinema-mode #settings-dialog {
   50% { transform: translate(1%, -1%); }
   75% { transform: translate(1%, 1%); }
   100% { transform: translate(-1%, -1%); }
+}
+
+@keyframes cinema-tim7-zoom {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+
+  10% {
+    opacity: 1;
+    transform: scale(0.15);
+  }
+
+  48% {
+    opacity: 1;
+    transform: scale(4.5);
+  }
+
+  75% {
+    opacity: 1;
+    transform: scale(4.5);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(7);
+  }
 }
