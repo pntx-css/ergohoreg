@@ -32,7 +32,7 @@ export const SPATIAL_AUDIO_CONFIG = {
 
 const LIGHTING_SCORES = {25: 35, 50: 75, 75: 100, 100: 40};
 const LIGHT_LEVELS = {25: 0.34, 50: 0.67, 75: 1, 100: 1.34};
-const MISSION_COUNT = 6;
+const MISSION_COUNT = 7;
 const CINEMA_ENDING_TIMELINE = Object.freeze({
   triggerDelayMs: 700,
   totalDurationMs: 45000,
@@ -1731,33 +1731,38 @@ AFRAME.registerComponent('ergonomics-gameplay', {
           const loader = this.el.components['auto-furniture-loader'];
           const viewingStatus = this.el.components['ergonomics-evaluator']
             ?.getViewingDistanceStatus(editor?.items || [], loader);
+          return [
+            {
+              label: 'Tempatkan coffee table tepat di tengah karpet agar sisa sisi kiri dan kanan seimbang.',
+              done: !!viewingStatus?.coffeeTableOnRugCenter
+            },
+            {
+              label: 'Letakkan kembali furniture setelah penataan.',
+              done: !editor?.grabbedItem
+            }
+          ];
+        }
+      case 6:
+        {
+          const loader = this.el.components['auto-furniture-loader'];
+          const viewingStatus = this.el.components['ergonomics-evaluator']
+            ?.getViewingDistanceStatus(editor?.items || [], loader);
           const sofaFacing = !!viewingStatus?.facingTV;
-          const sofaTableAligned = !!viewingStatus?.sofaTableAligned;
           const distanceIdeal = !!viewingStatus?.distanceIdeal;
           const coffeeTableSuitable = !!viewingStatus?.coffeeTableSuitable;
-          const coffeeTableOnRugCenter = !!viewingStatus?.coffeeTableOnRugCenter;
-          const viewingDistanceIdeal = viewingStatus?.score === 100;
           const furniturePlaced = !editor?.grabbedItem;
           return [
             {
               label: 'Arahkan sofa ke TV dan sejajarkan titik tengah sofa dengan meja.',
-              done: sofaFacing && sofaTableAligned
+              done: sofaFacing && !!viewingStatus?.sofaTableAligned
             },
             {
-              label: 'Atur jarak sofa ke TV ke rentang ideal 3,1–3,7 m.',
+              label: 'Atur jarak sofa ke TV ke rentang ideal 3,3–3,8 m.',
               done: distanceIdeal
             },
             {
               label: 'Letakkan meja depan TV di antara TV dan sofa dengan jarak perkiraan agar pengguna bisa masuk ke sela tanpa menabrak meja yang berpotensi menyebabkan cedera.',
               done: coffeeTableSuitable
-            },
-            {
-              label: 'Tempatkan coffee table tepat di tengah karpet agar sisa sisi kiri dan kanan seimbang.',
-              done: coffeeTableOnRugCenter
-            },
-            {
-              label: 'Capai Viewing Distance 100.',
-              done: viewingDistanceIdeal
             },
             {
               label: 'Letakkan kembali furniture setelah penataan.',
@@ -1815,8 +1820,12 @@ AFRAME.registerComponent('ergonomics-gameplay', {
         description: 'Nyalakan TV untuk menggunakan tampilan hiburan, matikan telepon agar tidak mengganggu, lalu sesuaikan speaker dan perangkat lain hingga Noise Control Score minimal 75. TV hanya menampilkan visual dan tidak menambah kebisingan.'
       },
       {
-        title: 'Perbaiki Posisi Sofa',
-        description: 'Sofa dan coffee table belum tertata ideal untuk menonton. Putar sofa agar menghadap TV, atur jaraknya, lalu tempatkan coffee table dengan tepat hingga Viewing Distance mencapai 100.'
+        title: 'Tempatkan Coffee Table',
+        description: 'Coffee table belum berada di tengah karpet. Geser meja agar seimbang di atas karpet, lalu lepaskan furnitur setelah selesai.'
+      },
+      {
+        title: 'Atur Posisi Sofa untuk Menonton',
+        description: 'Atur sofa agar menghadap TV dan berada pada jarak menonton yang nyaman. Pastikan meja depan TV berada di antara sofa dan TV dengan jarak yang aman.'
       }
     ][this.missionIndex];
   },
