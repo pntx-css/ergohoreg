@@ -8,7 +8,7 @@ export const CINEMA_ENDING_TIMELINE = Object.freeze({
   postRollingDelayMs: 300,
   final: {
   fadeMs: 500,
-  cardDurationsMs: [2000, 2000]
+  cardDurationsMs: [3000, 3000]
     },
     finalBlack: {
       durationMs: 1400
