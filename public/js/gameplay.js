@@ -1754,7 +1754,7 @@ AFRAME.registerComponent('ergonomics-gameplay', {
               done: distanceIdeal
             },
             {
-              label: 'Letakkan meja depan TV di antara TV dan sofa dengan jarak perkiraan agar pengguna bisa masuk ke sela tanpa menabrak meja yang berpotensi menyebabkan cedera.',
+              label: 'Letakkan sofa dengan jarak 2 jengkal dari meja agar player dapat masuk melewati sela.',
               done: coffeeTableSuitable
             },
             {
